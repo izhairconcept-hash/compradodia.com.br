@@ -9,24 +9,30 @@ export function gerarHtmlArtigo(dados) {
     conteudoHtml,
     faq = [],
     dataPublicacao = new Date().toISOString().split("T")[0],
-    linkCanalTelegram = "https://t.me/compradodiaoficial"
+    linkCanalTelegram = "https://t.me/compradodiaoficial",
+    linkGrupoWhatsapp = ""
   } = dados;
 
-  const precoFormatado = Number(precoMedio || 0).toLocaleString("pt-BR", {
+  const precoNumero = Number(precoMedio || 0);
+  const precoFormatado = precoNumero.toLocaleString("pt-BR", {
     style: "currency",
     currency: "BRL"
   });
 
+  const dataFormatadaBr = dataPublicacao.includes("-")
+    ? dataPublicacao.split("-").reverse().join("/")
+    : dataPublicacao;
+
   const faqHtml = faq.length
     ? `
       <section class="faq-box" style="margin-top: 32px; padding: 24px; background: #f8fafc; border-radius: 12px; border: 1px solid #e2e8f0;">
-        <h2 style="font-size: 1.4rem; margin-bottom: 16px; color: #0f172a;">Perguntas Frequentes</h2>
+        <h2 style="font-size: 1.4rem; margin-top: 0; margin-bottom: 16px; color: #0f172a;">Perguntas Frequentes</h2>
         ${faq
           .map(
             (item) => `
           <details style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0;" open>
             <summary style="font-weight: 700; font-size: 1.1rem; cursor: pointer; color: #1e293b;">${item.pergunta}</summary>
-            <p style="margin-top: 8px; font-size: 1.05rem; line-height: 1.6; color: #334155;">${item.resposta}</p>
+            <p style="margin-top: 8px; margin-bottom: 0; font-size: 1.05rem; line-height: 1.6; color: #334155;">${item.resposta}</p>
           </details>
         `
           )
@@ -35,22 +41,65 @@ export function gerarHtmlArtigo(dados) {
     `
     : "";
 
-  const schemaJson = JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "Article",
-    headline: titulo,
-    description: metaDescricao,
-    datePublished: dataPublicacao,
-    author: {
-      "@type": "Organization",
-      name: "Compra do Dia"
-    },
-    publisher: {
-      "@type": "Organization",
-      name: "Compra do Dia",
-      url: "https://compradodia.com.br"
+  const schemas = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: titulo,
+      description: metaDescricao,
+      datePublished: dataPublicacao,
+      dateModified: dataPublicacao,
+      author: {
+        "@type": "Organization",
+        name: "Compra do Dia"
+      },
+      publisher: {
+        "@type": "Organization",
+        name: "Compra do Dia",
+        url: "https://compradodia.com.br"
+      }
     }
-  });
+  ];
+
+  if (produto) {
+    schemas.push({
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: produto,
+      description: metaDescricao,
+      category: categoria || "Utilidades",
+      ...(precoNumero > 0 && {
+        offers: {
+          "@type": "Offer",
+          priceCurrency: "BRL",
+          price: precoNumero.toFixed(2),
+          availability: "https://schema.org/InStock",
+          url: linkAfiliado
+        }
+      })
+    });
+  }
+
+  if (faq.length > 0) {
+    schemas.push({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: faq.map((item) => ({
+        "@type": "Question",
+        name: item.pergunta,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: item.resposta
+        }
+      }))
+    });
+  }
+
+  const schemaJson = JSON.stringify(schemas);
+
+  const botaoWhatsappHtml = linkGrupoWhatsapp
+    ? `<a href="${linkGrupoWhatsapp}" target="_blank" rel="noopener" class="btn-wpp">Entrar no Grupo WhatsApp</a>`
+    : "";
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -91,6 +140,16 @@ export function gerarHtmlArtigo(dados) {
       border-radius: 14px;
       box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
     }
+    .breadcrumb {
+      font-size: 0.9rem;
+      color: #64748b;
+      margin-bottom: 14px;
+    }
+    .breadcrumb a {
+      color: #0369a1;
+      text-decoration: none;
+      font-weight: 600;
+    }
     .badge {
       display: inline-block;
       background: #e0f2fe;
@@ -124,43 +183,75 @@ export function gerarHtmlArtigo(dados) {
       font-size: 1.25rem;
       font-weight: 700;
       color: #0f172a;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
     .btn-ml {
       display: inline-block;
       background: #ffe600;
-      color: #1e293b;
+      color: #0f172a;
       font-weight: 800;
       font-size: 1.15rem;
-      padding: 15px 28px;
+      padding: 16px 28px;
       border-radius: 10px;
       text-decoration: none;
       border: 1px solid #eab308;
-      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.1);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
+    }
+    .btn-ml:hover {
+      background: #facc15;
+    }
+    .selo-seguro {
+      margin-top: 12px;
+      font-size: 0.88rem;
+      color: #475569;
     }
     .telegram-box {
       margin-top: 34px;
       background: #eff6ff;
       border: 1px solid #bfdbfe;
       border-radius: 12px;
-      padding: 20px;
+      padding: 22px 18px;
       text-align: center;
+    }
+    .botoes-comunidade {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 12px;
     }
     .btn-tg {
       display: inline-block;
-      margin-top: 10px;
       background: #0284c7;
       color: #ffffff;
       font-weight: 700;
-      padding: 12px 24px;
+      font-size: 1rem;
+      padding: 13px 22px;
+      border-radius: 8px;
+      text-decoration: none;
+    }
+    .btn-wpp {
+      display: inline-block;
+      background: #16a34a;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 1rem;
+      padding: 13px 22px;
       border-radius: 8px;
       text-decoration: none;
     }
     footer {
       text-align: center;
-      padding: 24px;
-      font-size: 0.85rem;
-      color: #64748b;
+      padding: 28px 16px;
+      font-size: 0.9rem;
+      color: #475569;
+      background: #e2e8f0;
+      margin-top: 40px;
+    }
+    footer a {
+      color: #0f172a;
+      text-decoration: none;
+      margin: 0 8px;
     }
   </style>
 </head>
@@ -170,15 +261,20 @@ export function gerarHtmlArtigo(dados) {
   </header>
 
   <main class="container">
+    <nav class="breadcrumb">
+      <a href="/">Início</a> › <span>${categoria || "Achados Verificados"}</span>
+    </nav>
+
     <span class="badge">${categoria || "Achados Verificados"}</span>
     <h1>${titulo}</h1>
-    <div class="meta">Atualizado em ${dataPublicacao} • Curadoria Oficial Compra do Dia</div>
+    <div class="meta">Verificado em ${dataFormatadaBr} • Curadoria Oficial Compra do Dia</div>
 
     <div class="cta-box">
       <div class="cta-preco">${produto} • Faixa de ${precoFormatado}</div>
       <a href="${linkAfiliado}" target="_blank" rel="nofollow sponsored noopener" class="btn-ml">
         👉 Ver Oferta no Mercado Livre
       </a>
+      <div class="selo-seguro">🔒 Compra 100% segura diretamente no site oficial do Mercado Livre</div>
     </div>
 
     <article>
@@ -190,21 +286,30 @@ export function gerarHtmlArtigo(dados) {
       <a href="${linkAfiliado}" target="_blank" rel="nofollow sponsored noopener" class="btn-ml">
         🛒 Conferir Disponibilidade no Mercado Livre
       </a>
+      <div class="selo-seguro">🔒 Entrega garantida e compra protegida pelo Mercado Livre</div>
     </div>
 
     ${faqHtml}
 
     <div class="telegram-box">
-      <strong>🔔 Quer receber ofertas selecionadas todos os dias no telemóvel?</strong><br>
-      Entre gratuitamente no nosso canal oficial do Telegram:<br>
-      <a href="${linkCanalTelegram}" target="_blank" rel="noopener" class="btn-tg">
-        Entrar no Canal @compradodiaoficial
-      </a>
+      <strong>🔔 Quer receber ofertas selecionadas todos os dias no seu celular?</strong><br>
+      Entre gratuitamente nos nossos grupos oficiais e receba alertas diários:
+      <div class="botoes-comunidade">
+        <a href="${linkCanalTelegram}" target="_blank" rel="noopener" class="btn-tg">
+          Entrar no Canal Telegram
+        </a>
+        ${botaoWhatsappHtml}
+      </div>
     </div>
   </main>
 
   <footer>
-    <p>Compra do Dia • Participamos do Programa de Afiliados do Mercado Livre. Os preços e condições podem sofrer alteração sem aviso prévio.</p>
+    <p style="margin:0 0 8px 0;"><strong>Compra do Dia</strong> • Participamos do Programa de Afiliados do Mercado Livre. Os preços e condições podem sofrer alteração sem aviso prévio.</p>
+    <p style="margin:0;">
+      <a href="/sobre.html">Sobre Nós</a> |
+      <a href="/afiliados.html">Política de Afiliados</a> |
+      <a href="/privacidade.html">Política de Privacidade</a>
+    </p>
   </footer>
 </body>
 </html>`;
